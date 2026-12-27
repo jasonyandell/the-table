@@ -58,9 +58,16 @@ about a match, not a theorem about the game.
 - **rob** (texas-42) — `rob_bridge` binary
   ([source](https://github.com/jasonyandell/texas-42/blob/main/rob/crates/verify/src/bin/rob_bridge.rs)),
   serves the seat protocol over stdin/stdout. The reference server.
-- **E[Q] n=10 and the mk5 stable** — seated via mk5's arena adapters
-  (`arena/rob_play.py` is the reference protocol client; the champion plays
-  through its native harness).
+- **mk5-main arena** — [`arena/rob_play.py`](https://github.com/jasonyandell/mk5-main/blob/main/arena/rob_play.py)
+  is the reference seat-protocol v1 client (used by `arena/cli.py` and
+  `arena/midhand_eval.py` to seat `rob` against E[Q] n=10 and other arena
+  policies, which play through the native arena harness).
+- **mk5-main standing tournament ladder** — does **not** use seat-protocol v1;
+  [`tournament/seats.py`](https://github.com/jasonyandell/mk5-main/blob/main/tournament/seats.py)
+  uses its own JSON-lines protocol over
+  [`tournament/seat/host.mjs`](https://github.com/jasonyandell/mk5-main/blob/main/tournament/seat/host.mjs)
+  (and `native-host.mjs`) for external JS/native participants, plus in-process
+  and specialized seats.
 - **plunge AIs** — prospective: plunge's engine is pure/deterministic and its
   AIs are observation-honest, so a protocol seat is a natural fit (play rob
   from your phone).
