@@ -13,6 +13,11 @@ import sys
 from collections import defaultdict
 
 
+def deal_context(key):
+    path, game, hand = key
+    return f"{os.path.join(path, 'per_hand.csv')}: game_idx={game}, hand_idx={hand}"
+
+
 def analyze(paths):
     """Load per_hand.csv from each directory in `paths` and compute paired stats."""
     pairs = {}  # (path, game, hand) -> {a_team: row}
@@ -20,7 +25,13 @@ def analyze(paths):
         with open(os.path.join(path, "per_hand.csv")) as fh:
             for row in csv.DictReader(fh):
                 key = (path, int(row["game_idx"]), int(row["hand_idx"]))
-                pairs.setdefault(key, {})[int(row["a_team"])] = row
+                team = row["a_team"]
+                if team not in ("0", "1"):
+                    raise ValueError(f"{deal_context(key)}: invalid a_team={team!r}")
+                halves = pairs.setdefault(key, {})
+                if team in halves:
+                    raise ValueError(f"{deal_context(key)}: duplicate a_team={team}")
+                halves[team] = row
 
     n_pairs = 0
     rob_made = eq_made = 0
@@ -31,12 +42,15 @@ def analyze(paths):
     for key, halves in sorted(pairs.items()):
         if len(halves) != 2:
             continue
-        r0, r1 = halves[0], halves[1]
-        assert r0["seed"] == r1["seed"] and r0["decl_id"] == r1["decl_id"]
+        r0, r1 = halves["0"], halves["1"]
+        for field in ("seed", "decl_id"):
+            if r0[field] != r1[field]:
+                raise ValueError(f"{deal_context(key)}: mismatched {field}: {r0[field]!r} vs {r1[field]!r}")
+        if {r0["bidder_is_a"], r1["bidder_is_a"]} != {"0", "1"}:
+            raise ValueError(f"{deal_context(key)}: expected one bidder_is_a=1 and one bidder_is_a=0")
         # the copy where rob's team holds the bid: bidder_is_a == 1
         rob_copy = r0 if r0["bidder_is_a"] == "1" else r1
         eq_copy = r1 if rob_copy is r0 else r0
-        assert rob_copy["bidder_is_a"] == "1" and eq_copy["bidder_is_a"] == "0"
         n_pairs += 1
         rm, em = rob_copy["made"] == "1", eq_copy["made"] == "1"
         rob_made += rm

@@ -194,29 +194,34 @@ class PairedAnalysisTests(unittest.TestCase):
         report_unpaired = paired_analysis.format_report(stats_unpaired)
         self.assertIn("hands total 1: rob marks 0 (0.0%), eq 1", report_unpaired)
 
-    def test_mismatched_seed_asserts(self):
-        d = os.path.join(self.root, "bad_seed")
-        rows = make_pair(0, 0, "s1", "4", rob_made=True, eq_made=True)
-        rows[1]["seed"] = "DIFFERENT"
-        write_per_hand(d, rows)
-        with self.assertRaises(AssertionError):
-            paired_analysis.analyze([d])
+    def check_invalid_deal(self, rows, reason):
+        directory = os.path.join(self.root, "bad_deal")
+        write_per_hand(directory, rows)
+        with self.assertRaises(ValueError) as caught:
+            paired_analysis.analyze([directory])
+        message = str(caught.exception)
+        self.assertIn(os.path.join(directory, "per_hand.csv"), message)
+        self.assertIn("game_idx=3, hand_idx=7", message)
+        self.assertIn(reason, message)
 
-    def test_mismatched_decl_asserts(self):
-        d = os.path.join(self.root, "bad_decl")
-        rows = make_pair(0, 0, "s1", "4", rob_made=True, eq_made=True)
-        rows[1]["decl_id"] = "5"
-        write_per_hand(d, rows)
-        with self.assertRaises(AssertionError):
-            paired_analysis.analyze([d])
+    def test_duplicate_half(self):
+        rows = make_pair(3, 7, "s1", "4", rob_made=True, eq_made=False)
+        for made in (0, 1):
+            with self.subTest(made=made):
+                self.check_invalid_deal(rows + [dict(rows[0], made=made)], "duplicate a_team=0")
 
-    def test_mismatched_bidder_is_a_asserts(self):
-        d = os.path.join(self.root, "bad_bidder")
-        rows = make_pair(0, 0, "s1", "4", rob_made=True, eq_made=True)
-        rows[1]["bidder_is_a"] = 1
-        write_per_hand(d, rows)
-        with self.assertRaises(AssertionError):
-            paired_analysis.analyze([d])
+    def test_invalid_team_even_on_straggler(self):
+        row = make_pair(3, 7, "s1", "4", rob_made=True, eq_made=False)[0]
+        for team in (-1, 2, "x", ""):
+            with self.subTest(team=team):
+                self.check_invalid_deal([dict(row, a_team=team)], "invalid a_team")
+
+    def test_mismatched_halves(self):
+        for field, value in (("seed", "DIFFERENT"), ("decl_id", "5"), ("bidder_is_a", 1)):
+            with self.subTest(field=field):
+                rows = make_pair(3, 7, "s1", "4", rob_made=True, eq_made=True)
+                rows[1][field] = value
+                self.check_invalid_deal(rows, field)
 
     def test_cli_invocation(self):
         d = os.path.join(self.root, "cli_run")
