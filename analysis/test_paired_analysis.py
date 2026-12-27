@@ -56,6 +56,31 @@ class PairedAnalysisTests(unittest.TestCase):
     def tearDown(self):
         self._tmp.cleanup()
 
+    def test_repeated_input_file(self):
+        run = os.path.join(self.root, "run")
+        write_per_hand(run, make_pair(0, 0, 42, 1, True, False))
+        link = os.path.join(self.root, "link")
+        os.symlink(run, link)
+        hard = os.path.join(self.root, "hard")
+        os.mkdir(hard)
+        original = os.path.join(run, "per_hand.csv")
+        os.link(original, os.path.join(hard, "per_hand.csv"))
+        for alias in (run, os.path.join(run, "."), link, hard):
+            with self.subTest(alias=alias), self.assertRaises(ValueError) as error:
+                paired_analysis.analyze([run, alias])
+            message = str(error.exception)
+            self.assertIn(original, message)
+            self.assertIn(os.path.join(alias, "per_hand.csv"), message)
+            self.assertEqual(message.count("per_hand.csv"), 2)
+
+    def test_distinct_files_with_identical_deals_pool(self):
+        runs = [os.path.join(self.root, name) for name in ("first", "second")]
+        for run in runs:
+            write_per_hand(run, make_pair(0, 0, 42, 1, True, False))
+        stats = paired_analysis.analyze(runs)
+        self.assertEqual(stats["n_pairs"], 2)
+        self.assertEqual(stats["discordant"], 2)
+
     def test_mirrored_pairing_discordants_mcnemar_ci_and_by_decl(self):
         # 10 mirrored pairs across two directories:
         # decl 4 (6 pairs): 1 rob-only, 3 eq-only, 1 both, 1 neither

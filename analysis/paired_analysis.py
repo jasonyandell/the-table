@@ -21,8 +21,15 @@ def deal_context(key):
 def analyze(paths):
     """Load per_hand.csv from each directory in `paths` and compute paired stats."""
     pairs = {}  # (path, game, hand) -> {a_team: row}
+    seen_files = {}
     for path in paths:
-        with open(os.path.join(path, "per_hand.csv")) as fh:
+        filename = os.path.join(path, "per_hand.csv")
+        with open(filename) as fh:
+            stat = os.fstat(fh.fileno())
+            identity = (stat.st_dev, stat.st_ino)
+            if identity in seen_files:
+                raise ValueError(f"duplicate input file: {seen_files[identity]} and {filename}")
+            seen_files[identity] = filename
             for row in csv.DictReader(fh):
                 key = (path, int(row["game_idx"]), int(row["hand_idx"]))
                 for field in ("made", "bidder_is_a"):
