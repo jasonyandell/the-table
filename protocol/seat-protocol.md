@@ -9,8 +9,14 @@ Reference implementations:
 
 - Server (guest side): `rob_bridge`
   ([texas-42, `rob/crates/verify/src/bin/rob_bridge.rs`](https://github.com/jasonyandell/texas-42/blob/main/rob/crates/verify/src/bin/rob_bridge.rs))
-- Client (host side): mk5 `arena/rob_play.py` (private repo; the wire format
-  below is normative, the implementations are the executable spec)
+- Client (host side): `RobPlay`
+  ([mk5-main, `arena/rob_play.py`](https://github.com/jasonyandell/mk5-main/blob/main/arena/rob_play.py))
+  — used by the arena CLI and `arena/midhand_eval.py`. Note that mk5-main's
+  standing tournament ladder
+  ([`tournament/seats.py`](https://github.com/jasonyandell/mk5-main/blob/main/tournament/seats.py))
+  does **not** use seat-protocol v1; it uses its own JSON-lines protocol over
+  [`tournament/seat/host.mjs`](https://github.com/jasonyandell/mk5-main/blob/main/tournament/seat/host.mjs)
+  (and `native-host.mjs`).
 
 ## Transport
 
@@ -25,7 +31,8 @@ may run a pool of guest processes and route requests to any of them.
   `a·(a+1)/2 + b`. So (0,0)=0, (1,0)=1, (1,1)=2, …, (6,6)=27.
 - **Seats** — 0..3 in play order; **team = seat mod 2**.
 - **Declaration id** (`decl_id`) — the shared declaration index; pip trump
-  declarations use the pip value (0..6). (v1 traffic to date has exercised pip
+  declarations use the pip value (`0..6`), `7` is doubles-trump, and `9` is
+  no-trump (as accepted by `rob_bridge`). (v1 traffic to date has exercised pip
   trumps only.)
 - The guest sees **no bid value and no game score** — v1 seats are bid- and
   score-blind. A future version may extend the request; the version must bump.
