@@ -55,6 +55,8 @@ def analyze(paths):
             continue
         r0, r1 = halves["0"], halves["1"]
         for field in ("seed", "decl_id"):
+            if any(not (row.get(field) or "").strip() for row in (r0, r1)):
+                raise ValueError(f"{deal_context(key)}: missing {field}")
             if r0[field] != r1[field]:
                 raise ValueError(f"{deal_context(key)}: mismatched {field}: {r0[field]!r} vs {r1[field]!r}")
         if {r0["bidder_is_a"], r1["bidder_is_a"]} != {"0", "1"}:

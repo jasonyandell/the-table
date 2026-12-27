@@ -263,6 +263,42 @@ class PairedAnalysisTests(unittest.TestCase):
             with self.subTest(team=team):
                 self.check_invalid_deal([dict(row, a_team=team)], "invalid a_team")
 
+    def test_missing_deal_identity(self):
+        for field in ("seed", "decl_id"):
+            for value in ("", " \t "):
+                with self.subTest(field=field, value=value):
+                    rows = make_pair(3, 7, "s1", "4", True, False)
+                    for row in rows:
+                        row[field] = value
+                    self.check_invalid_deal(rows, f"missing {field}")
+
+            with self.subTest(missing_column=field):
+                with open(os.path.join(self.root, "per_hand.csv"), "w", newline="") as fh:
+                    writer = csv.DictWriter(fh, fieldnames=[f for f in FIELDNAMES if f != field],
+                                            extrasaction="ignore")
+                    writer.writeheader()
+                    writer.writerows(make_pair(3, 7, "s1", "4", True, False))
+                with self.assertRaisesRegex(ValueError, f"missing {field}"):
+                    paired_analysis.analyze([self.root])
+
+    def test_zero_identity_and_blank_straggler(self):
+        rows = make_pair(0, 0, 0, 0, True, False)
+        rows.append(make_pair(0, 1, "", "", True, False)[0])
+        write_per_hand(self.root, rows)
+        stats = paired_analysis.analyze([self.root])
+        self.assertEqual(stats["by_decl"], {"0": (1, 0, 1)})
+        self.assertEqual(stats["hands"], 3)
+        self.assertEqual(stats["a_marks"], 3)
+
+    def test_cli_rejects_blank_identity(self):
+        write_per_hand(self.root, make_pair(3, 7, "s1", "", True, False))
+        proc = subprocess.run(
+            [sys.executable, paired_analysis.__file__, self.root], capture_output=True, text=True
+        )
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertEqual(proc.stdout, "")
+        self.assertIn("per_hand.csv: game_idx=3, hand_idx=7: missing decl_id", proc.stderr)
+
     def test_mismatched_halves(self):
         for field, value in (("seed", "DIFFERENT"), ("decl_id", "5"), ("bidder_is_a", 1)):
             with self.subTest(field=field):
