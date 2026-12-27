@@ -16,7 +16,7 @@ FIELDNAMES = ["game_idx", "hand_idx", "a_team", "seed", "decl_id", "bidder_is_a"
 def write_per_hand(directory, rows):
     os.makedirs(directory, exist_ok=True)
     with open(os.path.join(directory, "per_hand.csv"), "w", newline="") as fh:
-        writer = csv.DictWriter(fh, fieldnames=FIELDNAMES)
+        writer = csv.DictWriter(fh, fieldnames=FIELDNAMES + [f for f in ("bidder", "dealer") if rows and f in rows[0]])
         writer.writeheader()
         for row in rows:
             writer.writerow(row)
@@ -55,6 +55,46 @@ class PairedAnalysisTests(unittest.TestCase):
 
     def tearDown(self):
         self._tmp.cleanup()
+
+    def test_partner_cannot_replace_forced_bidder(self):
+        rows = make_pair(2, 7, 42, 1, True, False, flip_a_team=True)
+        rows[0].update(bidder=1, dealer=0)
+        rows[1].update(bidder=3, dealer=2)
+        write_per_hand(self.root, rows)
+        with self.assertRaisesRegex(ValueError, r"per_hand.csv: game_idx=2, hand_idx=7: mismatched bidder"):
+            paired_analysis.analyze([self.root])
+
+    def test_rotating_dealer_and_legacy_totals(self):
+        rows = []
+        for hand, dealer in enumerate((3, 0, 1, 2)):
+            pair = make_pair(0, hand, hand, 1, True, False, flip_a_team=hand % 2 == 1)
+            for row in pair:
+                row.update(dealer=dealer, bidder=hand)
+            rows.extend(pair)
+        rows.pop()
+        write_per_hand(self.root, rows)
+        stats = paired_analysis.analyze([self.root])
+        self.assertEqual((stats["n_pairs"], stats["hands"]), (3, 7))
+        for row in rows:
+            del row["dealer"], row["bidder"]
+        write_per_hand(self.root, rows)
+        self.assertEqual(paired_analysis.analyze([self.root]), stats)
+
+    def test_invalid_seat_evidence(self):
+        for evidence, error in [
+            (dict(bidder=4), "invalid bidder"),
+            (dict(dealer=""), "invalid dealer"),
+            (dict(dealer=1, bidder=0), "dealer"),
+            (dict(bidder=1), "bidder_is_a"),
+            (dict(dealer=0), "bidder_is_a"),
+        ]:
+            with self.subTest(evidence=evidence):
+                rows = make_pair(0, 0, 42, 1, True, False)
+                for row in rows:
+                    row.update(evidence)
+                write_per_hand(self.root, rows)
+                with self.assertRaisesRegex(ValueError, error):
+                    paired_analysis.analyze([self.root])
 
     def test_repeated_input_file(self):
         run = os.path.join(self.root, "run")

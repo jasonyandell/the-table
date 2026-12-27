@@ -18,6 +18,21 @@ def deal_context(key):
     return f"{os.path.join(path, 'per_hand.csv')}: game_idx={game}, hand_idx={hand}"
 
 
+def forced_bidder(row, key):
+    """Legacy files may omit either or both seat columns."""
+    for field in ("bidder", "dealer"):
+        if field in row and row[field] not in ("0", "1", "2", "3"):
+            raise ValueError(f"{deal_context(key)}: invalid {field}={row[field]!r}")
+    if "dealer" in row:
+        expected = (int(row["dealer"]) + 1) % 4
+        if "bidder" in row and int(row["bidder"]) != expected:
+            raise ValueError(f"{deal_context(key)}: bidder={row['bidder']} must follow dealer={row['dealer']}")
+        return expected
+    if "bidder" in row:
+        return int(row["bidder"])
+    return None
+
+
 def analyze(paths):
     """Load per_hand.csv from each directory in `paths` and compute paired stats."""
     pairs = {}  # (path, game, hand) -> {a_team: row}
@@ -61,6 +76,17 @@ def analyze(paths):
                 raise ValueError(f"{deal_context(key)}: mismatched {field}: {r0[field]!r} vs {r1[field]!r}")
         if {r0["bidder_is_a"], r1["bidder_is_a"]} != {"0", "1"}:
             raise ValueError(f"{deal_context(key)}: expected one bidder_is_a=1 and one bidder_is_a=0")
+        bidder = forced_bidder(r0, key)
+        other = forced_bidder(r1, key)
+        if bidder != other:
+            raise ValueError(f"{deal_context(key)}: mismatched bidder: {bidder} vs {other}")
+        if bidder is not None:
+            for row in (r0, r1):
+                if (bidder % 2 == int(row["a_team"])) != (row["bidder_is_a"] == "1"):
+                    raise ValueError(
+                        f"{deal_context(key)}: bidder={bidder} inconsistent with "
+                        f"a_team={row['a_team']}, bidder_is_a={row['bidder_is_a']}"
+                    )
         # the copy where rob's team holds the bid: bidder_is_a == 1
         rob_copy = r0 if r0["bidder_is_a"] == "1" else r1
         eq_copy = r1 if rob_copy is r0 else r0
