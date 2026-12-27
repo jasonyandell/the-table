@@ -213,6 +213,19 @@ class PairedAnalysisTests(unittest.TestCase):
         self.assertIn("game_idx=3, hand_idx=7", message)
         self.assertIn(reason, message)
 
+    def test_invalid_outcomes_on_paired_and_lone_rows(self):
+        for count in (1, 2):
+            for field in ("made", "bidder_is_a"):
+                for value in ("", "2", "01", " 1", "true"):
+                    with self.subTest(count=count, field=field, value=value):
+                        rows = make_pair(7, 3, "s", "4", True, False)[:count]
+                        rows[-1][field] = value
+                        write_per_hand(self.root, rows)
+                        with self.assertRaises(ValueError) as error:
+                            paired_analysis.analyze([self.root])
+                        context = os.path.join(self.root, "per_hand.csv")
+                        self.assertIn(f"{context}: game_idx=7, hand_idx=3: {field}", str(error.exception))
+
     def test_duplicate_half(self):
         rows = make_pair(3, 7, "s1", "4", rob_made=True, eq_made=False)
         for made in (0, 1):

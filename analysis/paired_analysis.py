@@ -25,6 +25,10 @@ def analyze(paths):
         with open(os.path.join(path, "per_hand.csv")) as fh:
             for row in csv.DictReader(fh):
                 key = (path, int(row["game_idx"]), int(row["hand_idx"]))
+                for field in ("made", "bidder_is_a"):
+                    value = row.get(field)
+                    if value not in ("0", "1"):
+                        raise ValueError(f"{deal_context(key)}: {field} must be 0 or 1, got {value!r}")
                 team = row["a_team"]
                 if team not in ("0", "1"):
                     raise ValueError(f"{deal_context(key)}: invalid a_team={team!r}")
