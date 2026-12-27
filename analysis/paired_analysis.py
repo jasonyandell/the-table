@@ -97,16 +97,17 @@ def analyze(paths):
         "make_rate_diff": None,
         "make_rate_ci": None,
     }
+    if n_pairs:
+        diff = (rob_made - eq_made) / n_pairs
+        stats["make_rate_diff"] = diff
     if n:
         p = rob_only / n
         se = math.sqrt(p * (1 - p) / n)
         z = (rob_only - eq_only) / math.sqrt(n)
-        diff = (rob_made - eq_made) / n_pairs
         sed = math.sqrt(n) / n_pairs  # paired: variance from discordants only
         stats["discordant_share"] = p
         stats["discordant_ci"] = (p - 1.96 * se, p + 1.96 * se)
         stats["mcnemar_z"] = z
-        stats["make_rate_diff"] = diff
         stats["make_rate_ci"] = (diff - 1.96 * sed, diff + 1.96 * sed)
     return stats
 
@@ -155,6 +156,8 @@ def format_report(stats):
         lines.append(
             f"  make-rate edge rob-eq: {diff:+.2%} [{dlo:+.2%}, {dhi:+.2%}] per contract"
         )
+    elif n_pairs:
+        lines.append(f"  make-rate edge rob-eq: {stats['make_rate_diff']:+.2%} per contract")
     lines.append("\nby declaration (rob-only vs eq-only discordants / pairs):")
     for decl, (r, e, np_) in sorted(
         stats["by_decl"].items(), key=lambda kv: (-kv[1][2], kv[0])

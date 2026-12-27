@@ -162,15 +162,21 @@ class PairedAnalysisTests(unittest.TestCase):
             make_pair(0, 0, "s1", "2", rob_made=True, eq_made=True)
             + make_pair(0, 1, "s2", "2", rob_made=False, eq_made=False)
         )
+        rows.append(make_pair(0, 2, "s3", "2", True, False)[0])
         write_per_hand(d, rows)
 
         stats = paired_analysis.analyze([d])
         self.assertEqual(stats["n_pairs"], 2)
         self.assertEqual(stats["discordant"], 0)
+        self.assertEqual(stats["make_rate_diff"], 0.0)
+        self.assertIsNone(stats["discordant_share"])
+        self.assertIsNone(stats["discordant_ci"])
         self.assertIsNone(stats["mcnemar_z"])
         self.assertIsNone(stats["make_rate_ci"])
         report = paired_analysis.format_report(stats)
         self.assertNotIn("McNemar z", report)
+        self.assertNotIn("discordant share", report)
+        self.assertIn("  make-rate edge rob-eq: +0.00% per contract", report.splitlines())
 
     def test_empty_and_unpaired_only_do_not_divide_by_zero(self):
         empty_dir = os.path.join(self.root, "empty")
@@ -191,7 +197,10 @@ class PairedAnalysisTests(unittest.TestCase):
         self.assertEqual(stats_unpaired["hands"], 1)
         self.assertEqual(stats_unpaired["n_pairs"], 0)
         self.assertEqual(stats_unpaired["b_marks"], 1)
+        self.assertIsNone(stats_unpaired["make_rate_diff"])
+        self.assertIsNone(stats_unpaired["make_rate_ci"])
         report_unpaired = paired_analysis.format_report(stats_unpaired)
+        self.assertNotIn("make-rate edge", report_unpaired)
         self.assertIn("hands total 1: rob marks 0 (0.0%), eq 1", report_unpaired)
 
     def check_invalid_deal(self, rows, reason):
