@@ -16,7 +16,7 @@ FIELDNAMES = ["game_idx", "hand_idx", "a_team", "seed", "decl_id", "bidder_is_a"
 def write_per_hand(directory, rows):
     os.makedirs(directory, exist_ok=True)
     with open(os.path.join(directory, "per_hand.csv"), "w", newline="") as fh:
-        writer = csv.DictWriter(fh, fieldnames=FIELDNAMES + [f for f in ("bidder", "dealer") if rows and f in rows[0]])
+        writer = csv.DictWriter(fh, fieldnames=FIELDNAMES + [f for f in ("bidder", "dealer", "team_a_pts", "team_b_pts") if rows and f in rows[0]])
         writer.writeheader()
         for row in rows:
             writer.writerow(row)
@@ -55,6 +55,30 @@ class PairedAnalysisTests(unittest.TestCase):
 
     def tearDown(self):
         self._tmp.cleanup()
+
+    def test_margin_includes_unpaired_and_follows_player_across_swap(self):
+        rows = make_pair(0, 0, 42, 1, True, True)
+        rows.append(make_pair(0, 1, 43, 1, True, False)[0])
+        for row, points in zip(rows, (40, 18, 32)):
+            row.update(team_a_pts=points, team_b_pts=42 - points)
+        write_per_hand(self.root, rows)
+        stats = paired_analysis.analyze([self.root])
+        self.assertEqual(stats["mean_margin"], (38 - 6 + 22) / 3)
+        self.assertEqual(stats["a_marks"], 2)
+        self.assertIn("+18.000 (points on 3/3 hands, all hands include 1 unpaired)",
+                      paired_analysis.format_report(stats))
+
+    def test_incomplete_points_suppress_mean(self):
+        rows = make_pair(0, 0, 42, 1, True, True)
+        for row in rows:
+            row.update(team_a_pts=30, team_b_pts=12)
+        del rows[1]["team_b_pts"]
+        for sample, count in [(rows, 1), (make_pair(0, 0, 42, 1, True, True), 0), ([], 0)]:
+            write_per_hand(self.root, sample)
+            stats = paired_analysis.analyze([self.root])
+            self.assertIsNone(stats["mean_margin"])
+            self.assertIn(f"n/a (points on {count}/{len(sample)} hands", paired_analysis.format_report(stats))
+            self.assertEqual(stats["n_pairs"], len(sample) // 2)
 
     def test_partner_cannot_replace_forced_bidder(self):
         rows = make_pair(2, 7, 42, 1, True, False, flip_a_team=True)

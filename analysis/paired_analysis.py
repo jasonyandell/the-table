@@ -107,10 +107,18 @@ def analyze(paths):
         else:
             neither += 1
 
+    point_hands = margin = 0
     # unpaired-inclusive totals for the running tally cross-check
     for key, halves in pairs.items():
         for row in halves.values():
             hands += 1
+            a, b = row.get("team_a_pts"), row.get("team_b_pts")
+            if a and b:
+                try:
+                    margin += int(a) - int(b)
+                except ValueError:
+                    raise ValueError(f"{deal_context(key)}: invalid points A={a!r}, B={b!r}") from None
+                point_hands += 1
             won = (row["made"] == "1") == (row["bidder_is_a"] == "1")
             a_marks += won
             b_marks += not won
@@ -119,6 +127,8 @@ def analyze(paths):
     stats = {
         "instances": len(paths),
         "hands": hands,
+        "point_hands": point_hands,
+        "mean_margin": margin / hands if hands and point_hands == hands else None,
         "a_marks": a_marks,
         "b_marks": b_marks,
         "n_pairs": n_pairs,
@@ -164,6 +174,12 @@ def format_report(stats):
         lines.append("hands total 0: rob marks 0 (n/a), eq 0")
 
     n_pairs = stats["n_pairs"]
+    mean = stats["mean_margin"]
+    value = "n/a" if mean is None else f"{mean:+.3f}"
+    lines.append(
+        f"mean points per hand (rob - eq): {value} "
+        f"(points on {stats['point_hands']}/{hands} hands, all hands include {hands - 2 * n_pairs} unpaired)"
+    )
     lines.append(f"mirrored pairs: {n_pairs}")
     if n_pairs:
         lines.append(
