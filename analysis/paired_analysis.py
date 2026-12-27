@@ -115,9 +115,19 @@ def analyze(paths):
             a, b = row.get("team_a_pts"), row.get("team_b_pts")
             if a and b:
                 try:
-                    margin += int(a) - int(b)
+                    a, b = int(a), int(b)
                 except ValueError:
                     raise ValueError(f"{deal_context(key)}: invalid points A={a!r}, B={b!r}") from None
+                # The arena records points after all seven tricks, even on a set.
+                if a < 0 or b < 0 or a + b != 42:
+                    raise ValueError(f"{deal_context(key)}: invalid points A={a}, B={b}, expected nonnegative scores totaling 42")
+                bidder_points = a if row["bidder_is_a"] == "1" else b
+                if (bidder_points >= 30) != (row["made"] == "1"):
+                    raise ValueError(
+                        f"{deal_context(key)}: bidder points={bidder_points} "
+                        f"contradict made={row['made']} for bid 30"
+                    )
+                margin += a - b
                 point_hands += 1
             won = (row["made"] == "1") == (row["bidder_is_a"] == "1")
             a_marks += won

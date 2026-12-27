@@ -59,14 +59,38 @@ class PairedAnalysisTests(unittest.TestCase):
     def test_margin_includes_unpaired_and_follows_player_across_swap(self):
         rows = make_pair(0, 0, 42, 1, True, True)
         rows.append(make_pair(0, 1, 43, 1, True, False)[0])
-        for row, points in zip(rows, (40, 18, 32)):
+        for row, points in zip(rows, (40, 12, 38)):
             row.update(team_a_pts=points, team_b_pts=42 - points)
         write_per_hand(self.root, rows)
         stats = paired_analysis.analyze([self.root])
-        self.assertEqual(stats["mean_margin"], (38 - 6 + 22) / 3)
+        self.assertEqual(stats["mean_margin"], (38 - 18 + 34) / 3)
         self.assertEqual(stats["a_marks"], 2)
         self.assertIn("+18.000 (points on 3/3 hands, all hands include 1 unpaired)",
                       paired_analysis.format_report(stats))
+
+    def test_bidder_points_at_contract_boundary(self):
+        for points in (29, 30):
+            made = int(points >= 30)
+            rows = make_pair(3, 7, 42, 1, made, made)
+            for row in rows:
+                a = points if row["bidder_is_a"] else 42 - points
+                row.update(team_a_pts=a, team_b_pts=42 - a)
+            write_per_hand(self.root, rows)
+            self.assertEqual(paired_analysis.analyze([self.root])["mean_margin"], 0)
+            for i, row in enumerate(rows):
+                bad = dict(row, made=1 - made)
+                for sample in ([bad], [bad, rows[1 - i]]):
+                    with self.subTest(points=points, bidder_is_a=i == 0, size=len(sample)):
+                        self.check_invalid_deal(sample, "contradict made")
+
+    def test_invalid_point_totals(self):
+        rows = make_pair(3, 7, 42, 1, True, False)
+        rows[1].update(team_a_pts=30, team_b_pts=12)
+        for a, b in ((-1, 43), (43, -1), (30, 13), (30, 11), ("x", 12)):
+            bad = dict(rows[0], team_a_pts=a, team_b_pts=b)
+            for sample in ([bad], [bad, rows[1]]):
+                with self.subTest(a=a, b=b, size=len(sample)):
+                    self.check_invalid_deal(sample, "invalid points")
 
     def test_incomplete_points_suppress_mean(self):
         rows = make_pair(0, 0, 42, 1, True, True)
