@@ -220,10 +220,9 @@ class PairedAnalysisTests(unittest.TestCase):
 
         # Discordant share & 95% CI
         p = 1 / 6
-        se = math.sqrt(p * (1 - p) / 6)
         self.assertAlmostEqual(stats["discordant_share"], p, places=12)
-        self.assertAlmostEqual(stats["discordant_ci"][0], p - 1.96 * se, places=12)
-        self.assertAlmostEqual(stats["discordant_ci"][1], p + 1.96 * se, places=12)
+        self.assertAlmostEqual(stats["discordant_ci"][0], 0.03005, delta=0.00001)
+        self.assertAlmostEqual(stats["discordant_ci"][1], 0.56351, delta=0.00001)
 
         # Make-rate diff & discordant-only 95% CI
         diff = (3 - 7) / 10
@@ -268,6 +267,19 @@ class PairedAnalysisTests(unittest.TestCase):
         self.assertEqual(stats["a_marks"], 4)
         self.assertEqual(stats["b_marks"], 0)
         self.assertEqual(stats["by_decl"], {"3": (1, 0, 1)})
+
+    def test_single_discordant_wilson_interval(self):
+        for rob_made, expected, printed in (
+            (True, (0.20654, 1.0), "100.0%  95% Wilson [20.7%, 100.0%]"),
+            (False, (0.0, 0.79346), "0.0%  95% Wilson [0.0%, 79.3%]"),
+        ):
+            with self.subTest(rob_made=rob_made):
+                d = os.path.join(self.root, str(rob_made))
+                write_per_hand(d, make_pair(0, 0, "s1", "2", rob_made, not rob_made))
+                stats = paired_analysis.analyze([d])
+                for actual, bound in zip(stats["discordant_ci"], expected):
+                    self.assertAlmostEqual(actual, bound, places=5)
+                self.assertIn("discordant share rob " + printed, paired_analysis.format_report(stats))
 
     def test_all_concordant_pairs_skips_mcnemar(self):
         d = os.path.join(self.root, "concordant")

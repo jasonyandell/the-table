@@ -161,11 +161,17 @@ def analyze(paths):
         stats["make_rate_diff"] = diff
     if n:
         p = rob_only / n
-        se = math.sqrt(p * (1 - p) / n)
+        # Wilson score interval for rob's share of discordant pairs.
+        critical = 1.96
+        denominator = n + critical**2
+        center = (rob_only + critical**2 / 2) / denominator
+        radius = critical * math.sqrt(rob_only * eq_only / n + critical**2 / 4) / denominator
+        lower = 0.0 if rob_only == 0 else center - radius
+        upper = 1.0 if eq_only == 0 else center + radius
         z = (rob_only - eq_only) / math.sqrt(n)
         sed = math.sqrt(n) / n_pairs  # paired: variance from discordants only
         stats["discordant_share"] = p
-        stats["discordant_ci"] = (p - 1.96 * se, p + 1.96 * se)
+        stats["discordant_ci"] = (lower, upper)
         stats["mcnemar_z"] = z
         stats["make_rate_ci"] = (diff - 1.96 * sed, diff + 1.96 * sed)
     return stats
@@ -213,7 +219,7 @@ def format_report(stats):
         diff = stats["make_rate_diff"]
         dlo, dhi = stats["make_rate_ci"]
         lines.append(
-            f"  discordant share rob {p:.1%} [{lo:.1%}, {hi:.1%}]  (50% = even)"
+            f"  discordant share rob {p:.1%}  95% Wilson [{lo:.1%}, {hi:.1%}]  (50% = even)"
         )
         lines.append(
             f"  McNemar z = {z:+.2f}  (|z|>1.96 = significant at 95%)"

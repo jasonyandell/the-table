@@ -25,7 +25,10 @@ to bid, the bid was "dropped on you" — this protocol drops every hand.
 
 Pair hands on (deal, hand index) across the two mirrored halves. Concordant
 pairs (both made, or neither) were decided by the deal; **discordant pairs are
-the entire skill signal**. Report: discordant counts each way, McNemar z,
+the entire skill signal**. Report discordant counts each way and rob's share
+(rob-only divided by all discordants) with a 95% Wilson score interval
+(z = 1.96). One rob-only win in one discordant pair gives 100% [20.7%, 100%].
+Omit the share and interval when no pairs disagree. Also report McNemar z,
 paired make-rate difference with discordant-only variance, per-declaration
 split, plus raw points as a secondary read. Tooling:
 [`../analysis/paired_analysis.py`](../analysis/paired_analysis.py).
